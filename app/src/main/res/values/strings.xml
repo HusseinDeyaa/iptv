@@ -1,0 +1,23 @@
+<resources>
+    <string name="app_name">Retro TV</string>
+    <string name="tv_brand">CRT-TV</string>
+    <string name="tv_subtitle">COLOR IPTV TELEVISION</string>
+    <string name="no_signal">NO SIGNAL</string>
+    <string name="import_hint">IMPORT M3U FILE OR PLAYLIST URL</string>
+    <string name="power_off_hint">POWER OFF</string>
+    <string name="channel_label">CHANNEL</string>
+    <string name="volume_label">VOLUME</string>
+    <string name="turn_to_change">TURN TO CHANGE</string>
+    <string name="power_label">POWER</string>
+    <string name="min_label">MIN</string>
+    <string name="max_label">MAX</string>
+    <string name="btn_rotate">تدوير</string>
+    <string name="btn_zoom">تكبير</string>
+    <string name="btn_aspect">الأبعاد</string>
+    <string name="btn_save_playlist">حفظ</string>
+    <string name="btn_m3u_file">ملف M3U</string>
+    <string name="btn_playlist_url">رابط قائمة</string>
+    <string name="btn_channels_format">القنوات (%d)</string>
+    <string name="no_channel_loaded">NO CHANNEL LOADED</string>
+    <string name="status_ready">READY</string>
+</resources>
