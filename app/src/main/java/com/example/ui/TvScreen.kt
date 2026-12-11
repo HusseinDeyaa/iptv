@@ -21,14 +21,13 @@ import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -94,9 +93,6 @@ import com.example.ui.theme.TextDimLabel
 import com.example.ui.theme.TextEngraved
 import com.example.ui.theme.TextSilver
 import com.example.ui.theme.TvBackgroundOuter
-import com.example.ui.theme.TvBezelHighlight
-import com.example.ui.theme.TvBezelShadow
-import com.example.ui.theme.TvChassisDark
 import com.example.ui.theme.TvChassisPanel
 import com.example.ui.theme.TvChassisSurface
 import com.example.ui.theme.TvGrooveBorder
@@ -241,8 +237,8 @@ fun TvScreen(viewModel: TvViewModel) {
             contentAlignment = Alignment.Center
         ) {
             if (isImmersiveMode) {
-                // Fullscreen / Landscape Immersive Player + Unity Banner at bottom in Landscape
-                Column(
+                // Fullscreen / Landscape Immersive Player (100% full screen)
+                Box(
                     modifier = Modifier
                         .fillMaxSize()
                         .background(Color.Black)
@@ -271,43 +267,26 @@ fun TvScreen(viewModel: TvViewModel) {
                         onCycleAspect = { viewModel.cycleAspectMode() },
                         onRotateScreen = toggleOrientation,
                         onOpenChannels = { showChannelsSheet = true },
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxWidth()
+                        modifier = Modifier.fillMaxSize()
                     )
-
-                    // Show Unity Banner in Landscape mode ("البانر يظهر اسفل التطبيق ويظهر ايضا في المشغل عند التدوير للعرض")
-                    if (isConfigLandscape) {
-                        UnityBannerAd(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .background(Color(0xFF090A0B))
-                        )
-                    }
                 }
             } else {
-                val isCompactHeight = maxHeight < 700.dp
-                // Portrait Mode: Retro TV Chassis + Unity Banner at bottom
+                // Portrait Mode: Edge-to-Edge Fullscreen Chassis + 16:9 Screen + Unity Banner
                 Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                    modifier = Modifier.fillMaxSize(),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
 
                     TvOuterChassis(
                         modifier = Modifier
-                            .widthIn(max = 540.dp)
                             .weight(1f)
                             .fillMaxWidth()
                     ) {
                         Column(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .then(
-                                    if (isCompactHeight) Modifier.verticalScroll(rememberScrollState()) else Modifier
-                                )
-                                .padding(horizontal = 10.dp, vertical = 8.dp),
+                                .verticalScroll(rememberScrollState())
+                                .padding(horizontal = 8.dp, vertical = 8.dp),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             CrtScreenView(
@@ -334,15 +313,9 @@ fun TvScreen(viewModel: TvViewModel) {
                                 onCycleAspect = { viewModel.cycleAspectMode() },
                                 onRotateScreen = toggleOrientation,
                                 onOpenChannels = { showChannelsSheet = true },
-                                modifier = if (isCompactHeight) {
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .height(215.dp)
-                                } else {
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .weight(1f)
-                                }
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .aspectRatio(16f / 9f)
                             )
 
                             Spacer(modifier = Modifier.height(8.dp))
@@ -380,13 +353,9 @@ fun TvScreen(viewModel: TvViewModel) {
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(4.dp))
-
-                    // Unity Banner Ad at bottom of main app
+                    // Unity Banner Ad at bottom of main app (collapses when unloaded)
                     UnityBannerAd(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .navigationBarsPadding()
+                        modifier = Modifier.fillMaxWidth()
                     )
                 }
             }
@@ -431,37 +400,14 @@ private fun TvOuterChassis(
 ) {
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(24.dp))
+            .fillMaxSize()
             .background(
                 Brush.verticalGradient(
-                    colors = listOf(Color(0xFF282A2E), TvChassisDark, Color(0xFF141517))
+                    colors = listOf(Color(0xFF1F2124), Color(0xFF191A1D), Color(0xFF141517))
                 )
             )
-            .border(1.5.dp, TvBezelHighlight.copy(alpha = 0.7f), RoundedCornerShape(24.dp))
-            .padding(5.dp)
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .clip(RoundedCornerShape(19.dp))
-                .background(TvChassisDark)
-                .border(1.dp, TvBezelShadow, RoundedCornerShape(19.dp))
-                .padding(3.dp)
-        ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .clip(RoundedCornerShape(17.dp))
-                    .background(
-                        Brush.verticalGradient(
-                            colors = listOf(Color(0xFF1F2124), Color(0xFF191A1D))
-                        )
-                    )
-                    .border(0.8.dp, TvGrooveBorder.copy(alpha = 0.6f), RoundedCornerShape(17.dp))
-            ) {
-                content()
-            }
-        }
+        content()
     }
 }
 

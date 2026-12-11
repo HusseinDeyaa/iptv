@@ -56,8 +56,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.Offset
+
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
@@ -157,14 +156,14 @@ fun CrtScreenView(
         }
     }
 
-    val screenShape = RoundedCornerShape(if (isImmersiveMode) 0.dp else 18.dp)
+    val screenShape = RoundedCornerShape(if (isImmersiveMode) 0.dp else 12.dp)
 
     Box(
         modifier = modifier
             .clip(screenShape)
-            .background(if (isPoweredOn) CrtGlassBase else CrtOffGlass)
+            .background(if (isPoweredOn) Color.Black else CrtOffGlass)
             .border(
-                width = if (isImmersiveMode) 0.dp else 2.dp,
+                width = if (isImmersiveMode) 0.dp else 1.5.dp,
                 color = if (isImmersiveMode) Color.Transparent else Color(0xFF050606),
                 shape = screenShape
             )
@@ -182,37 +181,19 @@ fun CrtScreenView(
         contentAlignment = Alignment.Center
     ) {
         if (isPoweredOn) {
-            // CRT Glass & Content
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(
-                        Brush.radialGradient(
-                            colors = listOf(CrtGlassBase, CrtGlassEdge),
-                            radius = 900f
-                        )
-                    )
-                    .drawWithContent {
-                        drawContent()
-                        val step = 4.dp.toPx()
-                        var y = 0f
-                        while (y < size.height) {
-                            drawLine(
-                                color = Color.Black.copy(alpha = 0.14f),
-                                start = Offset(0f, y),
-                                end = Offset(size.width, y),
-                                strokeWidth = 1.dp.toPx()
+                        if (activeChannel != null) {
+                            Brush.verticalGradient(listOf(Color.Black, Color.Black))
+                        } else {
+                            Brush.radialGradient(
+                                colors = listOf(CrtGlassBase, CrtGlassEdge),
+                                radius = 900f
                             )
-                            y += step
                         }
-                        drawRect(
-                            brush = Brush.radialGradient(
-                                colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.38f)),
-                                center = center,
-                                radius = size.maxDimension * 0.7f
-                            )
-                        )
-                    },
+                    ),
                 contentAlignment = Alignment.Center
             ) {
                 if (activeChannel != null) {

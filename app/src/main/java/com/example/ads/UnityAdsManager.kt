@@ -12,11 +12,17 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
@@ -167,6 +173,8 @@ fun UnityBannerAd(
     val context = LocalContext.current
     val activity = context as? Activity
     val isInitialized by UnityAdsManager.isInitialized.collectAsState()
+    var isBannerLoaded by remember { mutableStateOf(false) }
+    var retryTrigger by remember { mutableIntStateOf(0) }
 
     if (activity == null) return
 
@@ -175,10 +183,12 @@ fun UnityBannerAd(
             listener = object : BannerView.IListener {
                 override fun onBannerLoaded(bannerAdView: BannerView?) {
                     Log.d("UnityBannerAd", "Banner loaded")
+                    isBannerLoaded = true
                 }
 
                 override fun onBannerFailedToLoad(bannerAdView: BannerView?, errorInfo: BannerErrorInfo?) {
-                    Log.w("UnityBannerAd", "Banner failed: ${errorInfo?.errorMessage}")
+                    Log.w("UnityBannerAd", "Banner failed: ${errorInfo?.errorCode} - ${errorInfo?.errorMessage}")
+                    isBannerLoaded = false
                 }
 
                 override fun onBannerShown(bannerAdView: BannerView?) = Unit
@@ -188,12 +198,18 @@ fun UnityBannerAd(
         }
     }
 
-    DisposableEffect(bannerView, isInitialized) {
+    LaunchedEffect(bannerView, isInitialized, retryTrigger) {
         if (isInitialized || UnityAds.isInitialized) {
             bannerView.load()
         }
-        onDispose {
-            // Destroy only when leaving composition permanently
+    }
+
+    LaunchedEffect(isInitialized, isBannerLoaded) {
+        if (isInitialized && !isBannerLoaded) {
+            kotlinx.coroutines.delay(15_000L)
+            if (!isBannerLoaded) {
+                retryTrigger++
+            }
         }
     }
 
@@ -207,6 +223,17 @@ fun UnityBannerAd(
         modifier = modifier
             .fillMaxWidth()
             .height(50.dp)
+            .alpha(if (isBannerLoaded) 1f else 0f)
+            .layout { measurable, constraints ->
+                val placeable = measurable.measure(constraints)
+                if (isBannerLoaded) {
+                    layout(placeable.width, placeable.height) {
+                        placeable.placeRelative(0, 0)
+                    }
+                } else {
+                    layout(placeable.width, 0) { }
+                }
+            }
             .testTag("unity_banner_container"),
         contentAlignment = Alignment.Center
     ) {
@@ -214,11 +241,14 @@ fun UnityBannerAd(
             factory = { ctx ->
                 FrameLayout(ctx).apply {
                     (bannerView.parent as? android.view.ViewGroup)?.removeView(bannerView)
+                    val density = ctx.resources.displayMetrics.density
+                    val widthPx = (320 * density).toInt()
+                    val heightPx = (50 * density).toInt()
                     addView(
                         bannerView,
                         FrameLayout.LayoutParams(
-                            FrameLayout.LayoutParams.WRAP_CONTENT,
-                            FrameLayout.LayoutParams.WRAP_CONTENT,
+                            widthPx,
+                            heightPx,
                             Gravity.CENTER
                         )
                     )

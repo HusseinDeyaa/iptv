@@ -1,10 +1,22 @@
 package com.example.ui
 
 import android.app.Application
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.database.ContentObserver
+import android.media.AudioManager
 import android.net.Uri
+import android.os.Handler
+import android.os.Looper
+import android.provider.Settings
 import androidx.annotation.OptIn
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import kotlin.math.abs
+import kotlin.math.roundToInt
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -62,15 +74,32 @@ data class TvUiState(
 
 class TvViewModel(application: Application) : AndroidViewModel(application) {
 
-    private val repository = PlaylistRepository(application.applicationContext)
+    private val appContext = application.applicationContext
+    private val repository = PlaylistRepository(appContext)
+    private val audioManager = appContext.getSystemService(Context.AUDIO_SERVICE) as AudioManager
 
-    private val _uiState = MutableStateFlow(TvUiState())
+    private val _uiState = MutableStateFlow(TvUiState(volume = readSystemVolumeRatio()))
     val uiState: StateFlow<TvUiState> = _uiState.asStateFlow()
 
     val player: ExoPlayer = createExoPlayer(application)
 
     private var osdJob: Job? = null
     private var persistJob: Job? = null
+
+    private val volumeReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent?.action == "android.media.VOLUME_CHANGED_ACTION") {
+                syncVolumeFromSystem(showOsdIfChanged = true)
+            }
+        }
+    }
+
+    private val volumeObserver = object : ContentObserver(Handler(Looper.getMainLooper())) {
+        override fun onChange(selfChange: Boolean) {
+            super.onChange(selfChange)
+            syncVolumeFromSystem(showOsdIfChanged = false)
+        }
+    }
 
     private val playerListener = object : Player.Listener {
         override fun onPlaybackStateChanged(playbackState: Int) {
@@ -126,13 +155,15 @@ class TvViewModel(application: Application) : AndroidViewModel(application) {
 
     init {
         player.addListener(playerListener)
+        registerVolumeObservers()
         viewModelScope.launch {
             val saved = repository.loadPersistedState()
+            val systemVol = readSystemVolumeRatio()
             _uiState.update {
                 it.copy(
                     channels = saved.channels,
                     currentChannelIndex = saved.currentChannelIndex,
-                    volume = saved.volume,
+                    volume = systemVol,
                     aspectMode = saved.aspectMode,
                     isPoweredOn = saved.isPoweredOn,
                     lastPlaylistUrl = saved.lastPlaylistUrl,
@@ -141,7 +172,7 @@ class TvViewModel(application: Application) : AndroidViewModel(application) {
                     playbackStatus = if (saved.isPoweredOn) PlaybackStatus.READY else PlaybackStatus.POWER_OFF
                 )
             }
-            player.volume = if (saved.isPoweredOn) saved.volume else 0f
+            player.volume = if (saved.isPoweredOn) 1f else 0f
             if (saved.isPoweredOn && saved.channels.isNotEmpty()) {
                 playChannelAt(saved.currentChannelIndex, showOsd = false)
             }
@@ -180,7 +211,7 @@ class TvViewModel(application: Application) : AndroidViewModel(application) {
             )
         }
         if (newPower) {
-            player.volume = _uiState.value.volume
+            player.volume = 1f
             val ch = _uiState.value.activeChannel
             if (ch != null) {
                 playChannelAt(_uiState.value.currentChannelIndex, showOsd = true)
@@ -246,7 +277,7 @@ class TvViewModel(application: Application) : AndroidViewModel(application) {
         if (index !in channels.indices) return
         if (!_uiState.value.isPoweredOn) {
             _uiState.update { it.copy(isPoweredOn = true) }
-            player.volume = _uiState.value.volume
+            player.volume = 1f
         }
         playChannelAt(index, showOsd = true)
         schedulePersistPreferences()
@@ -277,18 +308,68 @@ class TvViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun setVolume(newVolume: Float) {
+    fun setVolume(newVolume: Float, showSystemUi: Boolean = true) {
         val clamped = newVolume.coerceIn(0f, 1f)
+        val maxVol = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
+        val currentStep = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC).coerceIn(0, maxVol)
+        val targetStep = (clamped * maxVol).roundToInt().coerceIn(0, maxVol)
+        if (targetStep != currentStep) {
+            val flags = if (showSystemUi) AudioManager.FLAG_SHOW_UI else 0
+            audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, targetStep, flags)
+        }
         _uiState.update { it.copy(volume = clamped) }
         if (_uiState.value.isPoweredOn) {
-            player.volume = clamped
-            showOsd("VOL ${(clamped * 100).toInt()}%")
+            player.volume = 1f
+            showOsd("VOL ${(clamped * 100).roundToInt()}%")
         }
         schedulePersistPreferences()
     }
 
     fun stepVolume(delta: Float) {
-        setVolume((_uiState.value.volume + delta).coerceIn(0f, 1f))
+        if (delta == 0f) return
+        val maxVol = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
+        val minStep = 1f / maxVol.toFloat()
+        val effectiveDelta = if (delta > 0f) maxOf(delta, minStep) else -maxOf(abs(delta), minStep)
+        setVolume((_uiState.value.volume + effectiveDelta).coerceIn(0f, 1f), showSystemUi = true)
+    }
+
+    private fun readSystemVolumeRatio(): Float {
+        val maxVol = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
+        val currentStep = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC).coerceIn(0, maxVol)
+        return currentStep.toFloat() / maxVol.toFloat()
+    }
+
+    private fun syncVolumeFromSystem(showOsdIfChanged: Boolean) {
+        val maxVol = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
+        val currentStep = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC).coerceIn(0, maxVol)
+        val uiStep = (_uiState.value.volume * maxVol).roundToInt().coerceIn(0, maxVol)
+        if (currentStep != uiStep) {
+            val ratio = currentStep.toFloat() / maxVol.toFloat()
+            _uiState.update { it.copy(volume = ratio) }
+            if (showOsdIfChanged && _uiState.value.isPoweredOn) {
+                showOsd("VOL ${(ratio * 100).roundToInt()}%")
+            }
+        }
+    }
+
+    private fun registerVolumeObservers() {
+        try {
+            ContextCompat.registerReceiver(
+                appContext,
+                volumeReceiver,
+                IntentFilter("android.media.VOLUME_CHANGED_ACTION"),
+                ContextCompat.RECEIVER_EXPORTED
+            )
+        } catch (_: Exception) {
+        }
+        try {
+            appContext.contentResolver.registerContentObserver(
+                Settings.System.CONTENT_URI,
+                true,
+                volumeObserver
+            )
+        } catch (_: Exception) {
+        }
     }
 
     fun cycleAspectMode() {
@@ -369,7 +450,7 @@ class TvViewModel(application: Application) : AndroidViewModel(application) {
                             isPoweredOn = true
                         )
                     }
-                    player.volume = _uiState.value.volume
+                    player.volume = 1f
                     playChannelAt(0, showOsd = true)
                     schedulePersistPreferences()
                     onSuccess()
@@ -414,7 +495,7 @@ class TvViewModel(application: Application) : AndroidViewModel(application) {
                             isPoweredOn = true
                         )
                     }
-                    player.volume = _uiState.value.volume
+                    player.volume = 1f
                     playChannelAt(0, showOsd = true)
                     schedulePersistPreferences()
                 },
@@ -461,6 +542,7 @@ class TvViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun onHostResume() {
+        syncVolumeFromSystem(showOsdIfChanged = false)
         val state = _uiState.value
         if (state.isPoweredOn && state.activeChannel != null && !player.isPlaying) {
             player.playWhenReady = true
@@ -494,6 +576,14 @@ class TvViewModel(application: Application) : AndroidViewModel(application) {
 
     override fun onCleared() {
         super.onCleared()
+        try {
+            appContext.unregisterReceiver(volumeReceiver)
+        } catch (_: Exception) {
+        }
+        try {
+            appContext.contentResolver.unregisterContentObserver(volumeObserver)
+        } catch (_: Exception) {
+        }
         player.removeListener(playerListener)
         player.release()
     }
