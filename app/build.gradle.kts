@@ -8,7 +8,7 @@ android {
   compileSdk = 36
 
   defaultConfig {
-    applicationId = "com.aistudio.applet.aafnck"
+    applicationId = "com.husseindeyaa.iptvisland"
     minSdk = 24
     targetSdk = 36
     versionCode = 1
