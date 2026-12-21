@@ -26,8 +26,9 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -219,11 +220,7 @@ fun TvScreen(viewModel: TvViewModel) {
 
     Scaffold(
         containerColor = TvBackgroundOuter,
-        contentWindowInsets = if (isImmersiveMode) {
-            WindowInsets(0, 0, 0, 0)
-        } else {
-            WindowInsets.safeDrawing
-        }
+        contentWindowInsets = WindowInsets(0, 0, 0, 0)
     ) { innerPadding ->
         BoxWithConstraints(
             modifier = Modifier
@@ -271,21 +268,19 @@ fun TvScreen(viewModel: TvViewModel) {
                     )
                 }
             } else {
-                // Portrait Mode: Edge-to-Edge Fullscreen Chassis + 16:9 Screen + Unity Banner
-                Column(
-                    modifier = Modifier.fillMaxSize(),
-                    horizontalAlignment = Alignment.CenterHorizontally
+                // Portrait Mode: Edge-to-Edge Fullscreen Chassis with Banner overlaid on top (like RelativeLayout)
+                Box(
+                    modifier = Modifier.fillMaxSize()
                 ) {
-
                     TvOuterChassis(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxWidth()
+                        modifier = Modifier.fillMaxSize()
                     ) {
                         Column(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .verticalScroll(rememberScrollState())
+                                .statusBarsPadding()
+                                .navigationBarsPadding()
                                 .padding(horizontal = 8.dp, vertical = 8.dp),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
@@ -350,12 +345,16 @@ fun TvScreen(viewModel: TvViewModel) {
                                 onOpenUrlDialog = openUrlDialogWithAd,
                                 onOpenChannels = { showChannelsSheet = true }
                             )
+                            Spacer(modifier = Modifier.height(62.dp))
                         }
                     }
 
-                    // Unity Banner Ad at bottom of main app (collapses when unloaded)
+                    // Unity Banner Ad floating over bottom of TV chassis (like RelativeLayout alignParentBottom)
                     UnityBannerAd(
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .fillMaxWidth()
+                            .navigationBarsPadding()
                     )
                 }
             }

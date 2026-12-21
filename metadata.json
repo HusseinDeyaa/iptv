@@ -1,5 +1,5 @@
 {
-  "name": "Retro TV",
+  "name": "IPTV Island",
   "description": "Retro CRT IPTV television player with M3U file and playlist URL streaming support.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]

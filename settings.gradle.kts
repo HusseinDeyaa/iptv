@@ -14,6 +14,6 @@ dependencyResolutionManagement {
   }
 }
 
-rootProject.name = "Retro TV"
+rootProject.name = "IPTV Island"
 
 include(":app")
